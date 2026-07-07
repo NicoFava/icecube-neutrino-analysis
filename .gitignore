@@ -1,0 +1,29 @@
+# ==========================================
+# .gitignore per Analisi IceCube
+# ==========================================
+
+# Ignora i dati pesanti di IceCube
+data/
+!data/.gitkeep
+
+# Ambienti virtuali Python
+venv/
+env/
+.env
+
+# Cache e file compilati di Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Checkpoint dei Jupyter Notebooks
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+
+# Risultati temporanei o cache
+results/tmp/
+
+# File di sistema e IDE
+.DS_Store
+.vscode/
+.idea/
