@@ -3,6 +3,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import os
 import glob
+import time
+from datetime import timedelta
+import healpy as hp
 
 def load_icecube_data(folder_path):
     """
@@ -57,7 +60,7 @@ def plot_energy_distribution(df):
     plt.close()
     print("-> Plot '01_energy_distribution.png' saved successfully.")
 
-def plot_skymap(df):
+def plot_skymap_tracks(df):
     """
     Generates a scatter plot in equatorial coordinates (RA, Dec)
     with a color gradient based on reconstructed energy.
@@ -89,6 +92,137 @@ def plot_skymap(df):
     plt.savefig('results/figures/01_skymap_events.png', dpi=300)
     plt.close()
     print("-> Plot '01_skymap_events.png' saved successfully.")
+
+def plot_healpy_skymap_tracks(df):
+    """
+    Plots the Tracks dataset using a density map on a HEALPix grid.
+    Uses ang2pix and bincount for high-performance handling of millions of events.
+    """
+    plt.figure(figsize=(10, 6))
+
+    # 1. Convert to radians and colatitude
+    theta = np.pi/2 - np.radians(df['Dec[deg]'])
+    phi = np.radians(df['RA[deg]'])
+
+    # 2. Define HEALPix resolution (NSIDE)
+    # NSIDE=64 means 49,152 pixels of equal area across the sky.
+    nside = 64
+    npix = hp.nside2npix(nside)
+
+    # 3. Find the exact pixel index for each event
+    pixel_indices = hp.ang2pix(nside, theta, phi)
+
+    # 4. Count the number of events in each pixel (creates the density map)
+    map_counts = np.bincount(pixel_indices, minlength=npix).astype(float)
+
+    # 5. Mask empty pixels and apply log10 scale
+    # The count rate drops by orders of magnitude in the Southern Hemisphere,
+    # so a logarithmic scale is mandatory to see the full dynamical range.
+    map_counts[map_counts == 0] = hp.UNSEEN
+    valid_pixels = map_counts != hp.UNSEEN
+    map_counts[valid_pixels] = np.log10(map_counts[valid_pixels])
+
+    # 6. Plot the density map
+    hp.mollview(map_counts,
+                title='Tracks Density Map (HEALPix Mollweide Projection)',
+                unit=r'$\log_{10}(\mathrm{Counts / Pixel})$',
+                cmap='viridis',
+                coord=['C'],
+                rot=(180, 0, 0),
+                margins=(0.02, 0.02, 0.02, 0.02))
+
+    hp.graticule(dpar=30, dmer=30, color='gray', alpha=0.5)
+
+    plt.savefig('results/figures/01_healpy_skymap_tracks.png', dpi=300, bbox_inches='tight')
+    plt.close()
+    print("-> Plot '01_healpy_skymap_tracks.png' saved successfully.")
+
+def plot_skymap_hese(df):
+    """
+    Generates a scatter plot in equatorial coordinates (RA, Dec)
+    with a color gradient based on reconstructed energy.
+    """
+    plt.figure(figsize=(10, 5))
+    
+    # Ordiniamo usando la scala logaritmica
+    df_sorted = df.sort_values(by='log10(E/GeV)')
+    
+    # Usiamo le colonne convertite in gradi
+    sc = plt.scatter(df_sorted['RA[deg]'], df_sorted['Dec[deg]'], 
+                     c=df_sorted['log10(E/GeV)'], 
+                     s=20,              # Punti più grandi per il campione HESE
+                     alpha=0.9,
+                     cmap='turbo')
+    
+    plt.title('Spatial Distribution of HESE Events (J2000 Skymap)', fontsize=14)
+    plt.xlabel('Right Ascension (degrees)', fontsize=12)
+    plt.ylabel('Declination (degrees)', fontsize=12)
+    plt.xlim(0, 360)
+    plt.ylim(-90, 90)
+    plt.grid(True, linestyle=':', alpha=0.6)
+    
+    # Aggiungiamo la Colorbar con la label corretta in log10
+    cbar = plt.colorbar(sc, pad=0.02)
+    cbar.set_label(r'$\log_{10}(E/\mathrm{GeV})$', fontsize=12)
+    
+    plt.tight_layout()
+    plt.savefig('results/figures/01_skymap_hese.png', dpi=300)
+    plt.close()
+    print("-> Plot '01_skymap_hese.png' saved successfully.")
+
+def plot_healpy_skymap_hese(df):
+    """
+    Plots HESE events on a Mollweide projection using healpy.
+    This is the standard astrophysical representation for all-sky maps.
+    """
+    plt.figure(figsize=(10, 6))
+    
+    # 1. Conversione delle coordinate in radianti per healpy
+    # Dec in colatitudine (theta): pi/2 - dec_rad
+    theta = np.pi/2 - np.radians(df['Dec[deg]'])
+    # RA in longitudine (phi): ra_rad
+    phi = np.radians(df['RA[deg]'])
+    
+    # Ordiniamo per energia
+    df_sorted = df.sort_values(by='log10(E/GeV)')
+    
+    # 2. Creiamo una mappa di base "vuota" (UNSEEN) solo per avere lo sfondo e il reticolo
+    # NSIDE=16 è una risoluzione bassa, sufficiente per fare da tela di sfondo
+    nside = 16 
+    empty_map = np.full(hp.nside2npix(nside), hp.UNSEEN)
+    
+    # Inizializziamo la proiezione Mollweide
+    # rot=(180, 0, 0) centra la mappa a RA = 180°
+    hp.mollview(empty_map, 
+                title='HESE Events (HEALPix Mollweide Projection)', 
+                cbar=False, 
+                coord=['C'],     # C = Coordinate Equatoriali
+                rot=(180, 0, 0), 
+                notext=True,
+                margins=(0.02, 0.02, 0.02, 0.02))
+    
+    # Aggiungiamo il reticolo (meridiani e paralleli)
+    hp.graticule(dpar=30, dmer=30, color='gray', alpha=0.5)
+    
+    # 3. Sovrapponiamo i singoli eventi come scatter plot sulla proiezione
+    sc = hp.projscatter(theta, 
+                        phi, 
+                        c=df_sorted['log10(E/GeV)'], 
+                        cmap='turbo', 
+                        s=30,           # Dimensione punti
+                        alpha=0.9, 
+                        edgecolors='black', 
+                        linewidths=0.5)
+    
+    # 4. Aggiungiamo la Colorbar di matplotlib personalizzata
+    # Usiamo l'asse corrente (gca) generato da healpy
+    ax = plt.gca()
+    cbar = plt.colorbar(sc, ax=ax, orientation='horizontal', shrink=0.6, pad=0.05)
+    cbar.set_label(r'$\log_{10}(E/\mathrm{GeV})$', fontsize=12)
+    
+    plt.savefig('results/figures/01_healpy_skymap_hese.png', dpi=300, bbox_inches='tight')
+    plt.close()
+    print("-> Plot '01_healpy_skymap_hese.png' saved successfully.")
 
 def plot_declination_distribution(df):
     """
@@ -140,46 +274,48 @@ def plot_energy_vs_declination(df):
     plt.close()
     print("-> Plot '01_energy_vs_declination.png' saved successfully.")
 
-def compare_tracks_vs_hese(df_tracks, hese_filepath):
+def load_hese_data(filepath):
+    """
+    Loads HESE data and standardizes its format to be compatible with the Tracks dataset.
+    Converts RA and Dec from radians to degrees, and Energy to log10(E/GeV).
+    """
+    print(f"Loading HESE data from: {filepath}")
+    
+    # Il file HESE è un normale CSV delimitato da virgole
+    df_hese = pd.read_csv(filepath)
+    
+    # 1. Convertiamo ra e dec da radianti a gradi
+    df_hese['RA[deg]'] = np.degrees(df_hese['ra'])
+    df_hese['Dec[deg]'] = np.degrees(df_hese['dec'])
+    
+    # 2. Convertiamo l'energia in scala logaritmica (log10(E/GeV))
+    df_hese['log10(E/GeV)'] = np.log10(df_hese['energy'])
+    
+    print(f"-> Successfully loaded {len(df_hese)} HESE events.")
+    print("-> Standardized units (rad -> deg, GeV -> log10) to match Tracks.")
+    
+    return df_hese
+
+def compare_tracks_vs_hese(df_tracks, df_hese):
     """
     Overlays the energy histograms of the Tracks sample and the HESE sample.
-    Highlights that Tracks are dominated by low-energy background, 
-    while HESE starts at much higher energies.
+    Now takes both DataFrames directly as arguments.
     """
-    if not os.path.exists(hese_filepath):
-        print(f"HESE file not found at {hese_filepath}. Skipping comparison plot.")
-        return
-
-    # Load HESE data
-    print(f"Loading HESE data from: {hese_filepath}")
-    with open(hese_filepath, 'r') as f:
-        first_line = f.readline()
-        header = first_line.replace('#', '').split()
-    df_hese = pd.read_csv(hese_filepath, sep=r'\s+', names=header, skiprows=1)
-
     plt.figure(figsize=(9, 6))
     
     # Plot Tracks
     plt.hist(df_tracks['log10(E/GeV)'], bins=50, color='steelblue', alpha=0.6, 
              label=f'Tracks (n={len(df_tracks)})', edgecolor='black')
-    
-    # Safely extract HESE energy (assuming the column is named the same, adjust if needed)
-    if 'log10(E/GeV)' in df_hese.columns:
-        hese_energy = df_hese['log10(E/GeV)']
-    else:
-        # Fallback if HESE file has a different column name for energy
-        print("Warning: 'log10(E/GeV)' not found in HESE. Trying to use the first column.")
-        hese_energy = df_hese.iloc[:, 0]
-        
-    # Plot HESE
-    plt.hist(hese_energy, bins=20, color='darkorange', alpha=0.8, 
+             
+    # Plot HESE (ora la colonna 'log10(E/GeV)' esiste grazie alla nuova funzione!)
+    plt.hist(df_hese['log10(E/GeV)'], bins=20, color='darkorange', alpha=0.9, 
              label=f'HESE (n={len(df_hese)})', edgecolor='black')
 
     plt.title('Energy Distribution Comparison: Tracks vs HESE', fontsize=14)
     plt.xlabel(r'$\log_{10}(E/\mathrm{GeV})$', fontsize=12)
     plt.ylabel('Counts', fontsize=12)
     
-    # Log scale is mandatory here to see both the millions of Tracks and the ~170 HESE events
+    # La scala logaritmica sull'asse Y è obbligatoria per via della differenza di scala
     plt.yscale('log') 
     
     plt.legend()
@@ -195,36 +331,40 @@ def main():
     # Ensure the results directory exists
     os.makedirs('results/figures', exist_ok=True)
     
-    # Folder containing multiple CSV files for the Tracks seasons
-    tracks_folder = "data/raw/dataverse_files/events/"
-    # Path to the single HESE CSV file
-    # hese_file = "data/raw/dataverse_files/hese/HESE.csv" 
+    # Define file paths
+    tracks_folder = "data/raw/dataverse_tracks/events/"
+    hese_file = "data/raw/dataverse_hese/data.csv" 
     
-    if not os.path.exists(tracks_folder):
-        print(f"Directory not found: {tracks_folder}. Please check your paths.")
-        return
-
-    # 1. Load Data (Iterate over all files in the folder)
+    # 1. Load Data
     print("\n--- Step 1: Ingestion & Data Exploration ---")
     df_tracks = load_icecube_data(tracks_folder)
+    df_hese = load_hese_data(hese_file)
     
+    # Basic Safety Check
     if df_tracks.empty:
         print("Execution stopped: No track data loaded.")
         return
 
-    # 2. Basic Information
-    print("\nDataset Info:")
-    print(df_tracks.info())
-    print("\nBasic Descriptive Statistics:")
-    print(df_tracks[['log10(E/GeV)', 'AngErr[deg]', 'RA[deg]', 'Dec[deg]']].describe())
-    
-    # 3. Plotting
+    # 2. Generating Plots
     print("\n--- Generating Plots ---")
+    
+    # --- Standard matplotlib plots (Tracks) ---
     plot_energy_distribution(df_tracks)
-    plot_skymap(df_tracks)
     plot_declination_distribution(df_tracks)
     plot_energy_vs_declination(df_tracks)
-    # compare_tracks_vs_hese(df_tracks, hese_file)
+    plot_skymap_tracks(df_tracks)
+    # --- Standard matplotlib plots (hese) ---
+    plot_skymap_hese(df_hese)
+    # --- Comparative plots ---
+    if not df_hese.empty:
+        compare_tracks_vs_hese(df_tracks, df_hese)
+        
+    # --- Advanced HEALPix Skymaps ---
+    print("\n--- Generating HEALPix Skymaps ---")
+    plot_healpy_skymap_tracks(df_tracks)
+    
+    if not df_hese.empty:
+        plot_healpy_skymap_hese(df_hese)
     
     print("\nData exploration complete. All plots saved in 'results/figures/'.")
 
