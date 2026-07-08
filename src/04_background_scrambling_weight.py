@@ -66,11 +66,10 @@ def angular_distance(ra1, dec1, ra2, dec2):
 def numba_weighted_scrambling_chunk(fixed_dec_rad, angerr_rad, target_ra_rad, target_dec_rad, chunk_size):
     """
     Core Monte Carlo loop compiled via Numba.
-    Instead of a fixed radius, it calculates a 2D Gaussian spatial weight
-    based on the angular distance and the specific angular error of each event.
+    Calcola il peso spaziale come una densità di probabilità (PDF) gaussiana 2D
+    correttamente normalizzata sulla sfera (in sr^-1).
     """
     n_events = len(fixed_dec_rad)
-    # Using float64 because we are summing continuous weights, not integer counts
     bg_weights = np.zeros(chunk_size, dtype=np.float64)
     
     cos_target_dec = np.cos(target_dec_rad)
@@ -86,12 +85,9 @@ def numba_weighted_scrambling_chunk(fixed_dec_rad, angerr_rad, target_ra_rad, ta
                 cos_target_dec * np.cos(fixed_dec_rad[j]) * np.sin((sim_ra_rad - target_ra_rad) / 2.0)**2
             c = 2.0 * np.arcsin(np.sqrt(a))
             
-            # Spatial Likelihood Weight: W = exp( - dist^2 / (2 * angerr^2) )
-            weight = np.exp(- (c**2) / (2.0 * angerr_rad[j]**2))
-            
-            # Cutoff optimization: Only add if the event is within ~4 sigma
-            # This speeds up the code enormously by ignoring completely unrelated events
-            if weight > 1e-4:
+            if c < 5.0 * angerr_rad[j]:
+                norm_factor = 1.0 / (2.0 * np.pi * angerr_rad[j]**2)
+                weight = norm_factor * np.exp(- (c**2) / (2.0 * angerr_rad[j]**2))
                 total_weight += weight
                 
         bg_weights[i] = total_weight
@@ -107,13 +103,17 @@ def calculate_spatial_likelihood(df_band, target_ra, target_dec, angerr_col, n_s
     fixed_dec = df_band[dec_col].values
     real_angerr = df_band[angerr_col].values
     
-    # 1. Evaluate REAL DATA (Calculate total weight instead of counting events)
-    real_distances = angular_distance(real_ra, fixed_dec, target_ra, target_dec)
-    # The (deg/deg)^2 ratio is identical to (rad/rad)^2, so we can use degrees here
-    real_weights_array = np.exp(- (real_distances**2) / (2.0 * real_angerr**2))
+    # 1. Evaluate REAL DATA (Calcolo coerente in radianti)
+    real_distances_deg = angular_distance(real_ra, fixed_dec, target_ra, target_dec)
+    real_distances_rad = np.radians(real_distances_deg)
+    real_angerr_rad = np.radians(real_angerr)
     
-    # Sum only weights > 1e-4 for consistency with the Numba loop
-    real_total_weight = np.sum(real_weights_array[real_weights_array > 1e-4])
+    norm_factor_real = 1.0 / (2.0 * np.pi * real_angerr_rad**2)
+    real_weights_array = norm_factor_real * np.exp(- (real_distances_rad**2) / (2.0 * real_angerr_rad**2))
+    
+    valid_mask = real_distances_rad < 5.0 * real_angerr_rad
+    real_total_weight = np.sum(real_weights_array[valid_mask])
+    
     print(f"Observed Signal (Total Spatial Weight): {real_total_weight:.4f}")
     
     # Prepare Data for Numba (Strictly Radians)

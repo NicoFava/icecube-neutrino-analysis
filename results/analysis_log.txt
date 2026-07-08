@@ -1,3 +1,5 @@
 [2026-07-08 11:55:17] Target: NGC 1068 (M77)   | RA:  40.669 | Dec:  -0.013 | Radius: 1.0 | Band: ±5.0 | Scrambles: 100000   | Observed: 278  | Exp BG: 217.59 | Fluctuations: 6      | P-value: 6.00e-05
 [2026-07-08 12:09:07] Target: NGC 1068 (M77)   | RA:  40.669 | Dec:  -0.013 | Radius: 2.0 | Band: ±4.0 | Scrambles: 100000   | Observed: 936  | Exp BG: 856.70 | Fluctuations: 371    | P-value: 3.71e-03
 [2026-07-08 14:41:49] Method: Weighted Spatial | Target: NGC 1068 (M77)   | RA:  40.669 | Dec:  -0.013 | Band: ±5.0° | Scrambles: 100000   | Observed Weight: 373.7504 | Exp BG Weight: 350.2721 | Fluctuations: 4128   | P-value: 4.13e-02
+[2026-07-08 17:28:14] Method: Weighted Spatial | Target: NGC 1068 (M77)   | RA:  40.669 | Dec:  -0.013 | Band: ±5.0° | Scrambles: 100000   | Observed Weight: 322576.7528 | Exp BG Weight: 224736.0346 | Fluctuations: 0      | P-value: <1.00e-05
+[2026-07-08 17:57:46] Method: Unbinned ML | Target: NGC 1068 (M77)   | RA:  40.669 | Dec:  -0.013 | Band: ±5.0° | Scrambles: 10000    | Est. Signal (ns): 101.64   | TS:  44.8910 | Fluctuations: 0      | P-value: <1.00e-04
