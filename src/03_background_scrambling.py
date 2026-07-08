@@ -4,6 +4,7 @@ import numpy as np
 import os
 import glob
 import time
+import datetime
 from numba import njit, prange
 from tqdm import tqdm
 
@@ -71,14 +72,10 @@ def numba_scrambling_chunk(fixed_dec_rad, target_ra_rad, target_dec_rad, search_
     n_events = len(fixed_dec_rad)
     bg_counts = np.zeros(chunk_size, dtype=np.int32)
     
-    # Pre-compute constants outside the deep loop
     cos_target_dec = np.cos(target_dec_rad)
     
-    # Parallel loop over the skies in this specific chunk
     for i in prange(chunk_size):
         count = 0
-        
-        # Inner loop over every event in the declination band
         for j in range(n_events):
             sim_ra_rad = np.random.uniform(0.0, 2.0 * np.pi)
             
@@ -102,27 +99,22 @@ def calculate_local_p_value(df_band, target_ra, target_dec, search_radius=1.0, n
     real_ra = df_band[ra_col].values
     fixed_dec = df_band[dec_col].values
     
-    # 1. Evaluate REAL DATA
     real_distances = angular_distance(real_ra, fixed_dec, target_ra, target_dec)
     n_real = np.sum(real_distances <= search_radius)
     
     print(f"Observed events within {search_radius}°: {n_real}")
     
-    # Prepare Data for Numba (Radians)
     fixed_dec_rad = np.radians(fixed_dec)
     target_ra_rad = np.radians(target_ra)
     target_dec_rad = np.radians(target_dec)
     search_radius_rad = np.radians(search_radius)
     
-    # 2. Evaluate BACKGROUND (Chunked Numba Engine + tqdm)
     print("Compiling Numba JIT function (first chunk will be slower)...")
     start_time = time.time()
     
-    # Define chunking parameters dynamically
-    # For massive statistics (e.g., 1,000,000), 100 chunks is perfect (1% updates).
     n_chunks = 100 
     if n_scrambles < 100:
-        n_chunks = 1 # Fallback for very small tests
+        n_chunks = 1 
         
     chunk_size = n_scrambles // n_chunks
     bg_counts = np.zeros(n_scrambles, dtype=np.int32)
@@ -140,15 +132,32 @@ def calculate_local_p_value(df_band, target_ra, target_dec, search_radius=1.0, n
     print(f"\nScrambling completed in {elapsed_time:.2f} seconds.")
     print(f"Processing speed: {n_scrambles / elapsed_time:.0f} skies/second.")
     
-    # 3. Calculate P-VALUE and FLUCTUATIONS
     fluctuations = np.sum(bg_counts >= n_real)
     p_value = fluctuations / n_scrambles
     
     if p_value == 0:
-        print(f"Warning: No background fluctuations reached {n_real} events. P-value < {1/n_scrambles}")
+        print(f"Warning: No background fluctuations reached {n_real} events. P-value < {1/n_scrambles:.2e}")
         
-    # Returning fluctuations as well
     return p_value, n_real, bg_counts, fluctuations
+
+# --- File Logging ---
+def log_analysis_results(filepath, target_name, ra, dec, radius, band, n_scrambles, n_real, mean_bg, fluctuations, p_value):
+    """Appends the results of the current run to a log file."""
+    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    
+    # Format p-value in scientific notation
+    p_val_str = f"{p_value:.2e}" if p_value > 0 else f"<{1/n_scrambles:.2e}"
+    
+    log_entry = (
+        f"[{timestamp}] Target: {target_name:<16} | RA: {ra:>7.3f} | Dec: {dec:>7.3f} | "
+        f"Radius: {radius} | Band: ±{band} | Scrambles: {n_scrambles:<8} | "
+        f"Observed: {n_real:<4} | Exp BG: {mean_bg:>6.2f} | "
+        f"Fluctuations: {fluctuations:<6} | P-value: {p_val_str}\n"
+    )
+    
+    with open(filepath, 'a') as f:
+        f.write(log_entry)
+    print(f"-> Results appended to log file: '{filepath}'")
 
 # --- Plotting ---
 def plot_background_distribution(bg_counts, n_real, p_value, target_name, radius, n_scrambles):
@@ -166,7 +175,8 @@ def plot_background_distribution(bg_counts, n_real, p_value, target_name, radius
     plt.xlabel(f'Number of Events in {radius}° Radius')
     plt.ylabel('Frequency (Number of Scrambled Skies)')
     
-    p_str = f"P-value = {p_value:.4f}" if p_value > 0 else f"P-value < {1/n_scrambles}"
+    # Formatting p-value in scientific notation
+    p_str = f"P-value = {p_value:.2e}" if p_value > 0 else f"P-value < {1/n_scrambles:.2e}"
     plt.title(f'Counting Experiment for {target_name}\n({p_str})')
     
     plt.legend()
@@ -180,6 +190,7 @@ def plot_background_distribution(bg_counts, n_real, p_value, target_name, radius
 # --- Main Execution ---
 def main():
     os.makedirs('results/figures', exist_ok=True)
+    os.makedirs('results', exist_ok=True)
     
     tracks_folder = "data/raw/dataverse_tracks/events/" 
     print("Starting data loading...")
@@ -193,8 +204,8 @@ def main():
     source = "NGC 1068 (M77)"
     ra_source = sources_to_analyze[source]["RA"]
     dec_source = sources_to_analyze[source]["Dec"]
-    search_radius = 1.0  # degrees
-    band_width = 5.0     # degrees
+    search_radius = 2.0  # degrees
+    band_width = 4.0     # degrees
     
     n_scrambles = 100000
 
@@ -204,7 +215,6 @@ def main():
     df_band = filter_declination_band(df_tracks, dec_source, band_width)
     print(f"Events in band: {len(df_band)} (out of {len(df_tracks)} total)\n")
 
-    # Capture the new 'fluctuations' variable
     p_value, n_real, bg_counts, fluctuations = calculate_local_p_value(
         df_band=df_band, 
         target_ra=ra_source, 
@@ -212,16 +222,25 @@ def main():
         search_radius=search_radius, 
         n_scrambles=n_scrambles
     )
+    
+    mean_bg = np.mean(bg_counts)
 
     print(f"\n--- RESULTS ---")
     print(f"Target: {source}")
     print(f"Radius: {search_radius}°")
     print(f"Observed Count: {n_real}")
-    print(f"Mean Background Expectation: {np.mean(bg_counts):.2f}")
+    print(f"Mean Background Expectation: {mean_bg:.2f}")
     
-    # Explicitly print the raw fluctuations count
     print(f"Fluctuations >= Observed: {fluctuations} (out of {n_scrambles} skies)")
-    print(f"Local P-Value: {p_value:.5f}")
+    # Using scientific notation in the terminal output as well
+    if p_value > 0:
+        print(f"Local P-Value: {p_value:.2e}")
+    else:
+        print(f"Local P-Value: <{1/n_scrambles:.2e}")
+
+    print("\nSaving results...")
+    log_filepath = "results/analysis_log.txt"
+    log_analysis_results(log_filepath, source, ra_source, dec_source, search_radius, band_width, n_scrambles, n_real, mean_bg, fluctuations, p_value)
 
     print("\nGenerating distribution plot...")
     plot_background_distribution(bg_counts, n_real, p_value, source, search_radius, n_scrambles)

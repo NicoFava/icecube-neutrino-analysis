@@ -1,0 +1,2 @@
+[2026-07-08 11:55:17] Target: NGC 1068 (M77)   | RA:  40.669 | Dec:  -0.013 | Radius: 1.0 | Band: ±5.0 | Scrambles: 100000   | Observed: 278  | Exp BG: 217.59 | Fluctuations: 6      | P-value: 6.00e-05
+[2026-07-08 12:09:07] Target: NGC 1068 (M77)   | RA:  40.669 | Dec:  -0.013 | Radius: 2.0 | Band: ±4.0 | Scrambles: 100000   | Observed: 936  | Exp BG: 856.70 | Fluctuations: 371    | P-value: 3.71e-03
