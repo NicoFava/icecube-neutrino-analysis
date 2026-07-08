@@ -118,19 +118,20 @@ def calculate_local_p_value(df_band, target_ra, target_dec, search_radius=1.0, n
     print("Compiling Numba JIT function (first chunk will be slower)...")
     start_time = time.time()
     
-    # Define chunking parameters
-    n_chunks = 100
+    # Define chunking parameters dynamically
+    # For massive statistics (e.g., 1,000,000), 100 chunks is perfect (1% updates).
+    n_chunks = 100 
+    if n_scrambles < 100:
+        n_chunks = 1 # Fallback for very small tests
+        
     chunk_size = n_scrambles // n_chunks
     bg_counts = np.zeros(n_scrambles, dtype=np.int32)
     
-    # The tqdm bar now loops over the 100 chunks
     for i in tqdm(range(n_chunks), desc="Generating Scrambled Skies", unit="chunk", colour="green"):
-        # Execute the compiled Numba function for this batch
         chunk_results = numba_scrambling_chunk(
             fixed_dec_rad, target_ra_rad, target_dec_rad, search_radius_rad, chunk_size
         )
         
-        # Store the chunk results in the main array
         start_idx = i * chunk_size
         end_idx = start_idx + chunk_size
         bg_counts[start_idx:end_idx] = chunk_results
@@ -139,14 +140,15 @@ def calculate_local_p_value(df_band, target_ra, target_dec, search_radius=1.0, n
     print(f"\nScrambling completed in {elapsed_time:.2f} seconds.")
     print(f"Processing speed: {n_scrambles / elapsed_time:.0f} skies/second.")
     
-    # 3. Calculate P-VALUE
+    # 3. Calculate P-VALUE and FLUCTUATIONS
     fluctuations = np.sum(bg_counts >= n_real)
     p_value = fluctuations / n_scrambles
     
     if p_value == 0:
         print(f"Warning: No background fluctuations reached {n_real} events. P-value < {1/n_scrambles}")
         
-    return p_value, n_real, bg_counts
+    # Returning fluctuations as well
+    return p_value, n_real, bg_counts, fluctuations
 
 # --- Plotting ---
 def plot_background_distribution(bg_counts, n_real, p_value, target_name, radius, n_scrambles):
@@ -173,7 +175,7 @@ def plot_background_distribution(bg_counts, n_real, p_value, target_name, radius
     plt.tight_layout()
     plt.savefig('results/figures/03_pvalue_distribution.png', dpi=300, bbox_inches='tight')
     plt.close()
-    print("-> Plot '04_pvalue_distribution.png' saved successfully.")
+    print("-> Plot '03_pvalue_distribution.png' saved successfully.")
 
 # --- Main Execution ---
 def main():
@@ -193,6 +195,7 @@ def main():
     dec_source = sources_to_analyze[source]["Dec"]
     search_radius = 1.0  # degrees
     band_width = 5.0     # degrees
+    
     n_scrambles = 100000
 
     print(f"\nAnalyzing target: {source} (RA: {ra_source}°, Dec: {dec_source}°)")
@@ -201,7 +204,8 @@ def main():
     df_band = filter_declination_band(df_tracks, dec_source, band_width)
     print(f"Events in band: {len(df_band)} (out of {len(df_tracks)} total)\n")
 
-    p_value, n_real, bg_counts = calculate_local_p_value(
+    # Capture the new 'fluctuations' variable
+    p_value, n_real, bg_counts, fluctuations = calculate_local_p_value(
         df_band=df_band, 
         target_ra=ra_source, 
         target_dec=dec_source, 
@@ -214,6 +218,9 @@ def main():
     print(f"Radius: {search_radius}°")
     print(f"Observed Count: {n_real}")
     print(f"Mean Background Expectation: {np.mean(bg_counts):.2f}")
+    
+    # Explicitly print the raw fluctuations count
+    print(f"Fluctuations >= Observed: {fluctuations} (out of {n_scrambles} skies)")
     print(f"Local P-Value: {p_value:.5f}")
 
     print("\nGenerating distribution plot...")
