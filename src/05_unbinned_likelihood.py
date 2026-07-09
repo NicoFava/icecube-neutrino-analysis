@@ -233,7 +233,7 @@ def main():
     ra_source = sources_to_analyze[source]["RA"]
     dec_source = sources_to_analyze[source]["Dec"]
     band_width = 5.0
-    n_scrambles = 10000 
+    n_scrambles = 100000
 
     df_band = filter_declination_band(df_tracks, dec_source, band_width)
 
