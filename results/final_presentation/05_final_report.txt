@@ -2,7 +2,7 @@
 ====================================================================
                ICECUBE NEUTRINO ANALYSIS - FINAL REPORT
 ====================================================================
-Date Generated : 2026-07-09 12:00:36
+Date Generated : 2026-07-09 18:18:55
 Target Source  : NGC 1068 (M77)
 Coordinates    : RA = 40.669 deg, Dec = -0.013 deg
 ====================================================================
@@ -39,10 +39,10 @@ Observed Test Statistic (TS)  : 24.4591
 
 [4] STATISTICAL SIGNIFICANCE (SCRAMBLING)
 --------------------------------------------------------------------
-Simulated Background Skies    : 5000
+Simulated Background Skies    : 10000
 Fluctuations (Sim TS >= Obs)  : 0
 Local P-Value                 : 0.00e+00
-Equivalent Significance       : ~3.54 sigma
+Equivalent Significance       : ~3.72 sigma
 
 ====================================================================
 END OF REPORT. Graphs saved in: results/final_presentation/

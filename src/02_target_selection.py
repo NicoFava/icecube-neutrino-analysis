@@ -72,9 +72,6 @@ def plot_skymap_tracks(df, sources=None):
     ax1.set_xlim(0, 360)
     ax1.set_ylim(-90, 90)
     ax1.grid(True, linestyle=':', alpha=0.6)
-    
-    cbar1 = plt.colorbar(sc1, ax=ax1, pad=0.02)
-    cbar1.set_label(r'$\log_{10}(E/\mathrm{GeV})$', fontsize=12)
 
     if sources:
         colors_sources = ['#1f77b4', '#ff7f0e']

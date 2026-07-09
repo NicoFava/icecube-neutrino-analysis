@@ -34,7 +34,7 @@ TARGET_DEC = -0.013
 MIN_DEC = -3.0        # Declination band lower limit (degrees)
 MAX_DEC = 5.0         # Declination band upper limit (degrees)
 
-N_SCRAMBLES = 5000    # Number of background simulations (set to 5000-10000 for final run)
+N_SCRAMBLES = 10000    # Number of background simulations (set to 5000-10000 for final run)
 
 DATA_FOLDER = "data/raw/dataverse_tracks/events/"
 OUTPUT_DIR = "results/final_presentation"
@@ -196,13 +196,30 @@ def plot_binned_counting_experiment(df_band, t_ra, t_dec, n_scrambles=5000, sear
         sim_counts[i] = np.sum(sim_dist <= search_radius_rad)
     
     p_value = np.sum(sim_counts >= real_count) / n_scrambles
+    
+    # Print results summary
+    mean_bkg = np.mean(sim_counts)
+    std_bkg = np.std(sim_counts)
+    significance = norm.isf(p_value) if p_value > 0 else norm.isf(1/n_scrambles)
+    
+    print(f"\n{'='*60}")
+    print(f"BINNED COUNTING EXPERIMENT RESULTS (Search Radius: {search_radius_deg}°)")
+    print(f"{'='*60}")
+    print(f"Simulated Background Skies   : {n_scrambles}")
+    print(f"Observed Event Count          : {real_count}")
+    print(f"Expected Background (mean)    : {mean_bkg:.2f} ± {std_bkg:.2f}")
+    print(f"Excess Events                 : {real_count - mean_bkg:.2f}")
+    print(f"P-value (Data ≥ Observed)    : {p_value:.4e}")
+    print(f"Equivalent Significance       : ~{significance:.2f} σ")
+    print(f"{'='*60}\n")
+    
     # Plotting
     plt.figure(figsize=(9, 6))
     
     # Histogram of background expectations (discrete counts)
     bin_min = min(np.min(sim_counts), real_count) - 5
     bin_max = max(np.max(sim_counts), real_count) + 1.5
-    bins = np.arange(bin_min, bin_max, 1)
+    bins = np.arange(bin_min, bin_max, 2)
     plt.hist(sim_counts, bins=bins, color='royalblue', edgecolor='black', alpha=0.7, 
              label=f'Expected Bkg (Mean: {np.mean(sim_counts):.2f})', density=False)
     
@@ -331,48 +348,49 @@ def plot_likelihood_scan(ns_arr, qs_arr, best_ns, limits_tuple):
         
     # Injecting the True Value from IceCube Science Paper (2022)
     # The published best-fit is ~79 events with an asymmetric error of -20 / +22
-    plt.axvspan(79 - 20, 79 + 22, color='green', alpha=0.12, hatch='//', label=r'IceCube Science (2022) $\hat{n}_s = 79_{-20}^{+22}$')
-    plt.axvline(79, color='darkgreen', linestyle=':', alpha=0.8)
+    plt.axvspan(79 - 20, 79 + 22, color='green', alpha=0.12, hatch='//', label=r'IceCube (2022) $\hat{n}_s = 79_{-20}^{+22}$')
     
-    plt.xlabel(r'Number of Signal Events ($n_s$)', fontsize=12)
-    plt.ylabel(r'Profile Likelihood Ratio $q(n_s)$', fontsize=12)
-    plt.title(f'Spatial Likelihood Estimation for {TARGET_NAME}', fontsize=14)
+    plt.xlabel(r'Number of Signal Events ($n_s$)', fontsize=14)
+    plt.ylabel(r'Profile Likelihood Ratio $q(n_s)$', fontsize=14)
+    plt.title(f'Spatial Likelihood Estimation for {TARGET_NAME}', fontsize=16)
     plt.ylim(0, max(6.0, max(qs_arr)*1.05))
     plt.xlim(0, max(ns_arr))
     
-    plt.legend(loc='upper right', fontsize=9)
+    plt.legend(loc='upper right', fontsize=11, frameon=True, edgecolor='black', framealpha=0.9)
     plt.grid(True, linestyle=':', alpha=0.6)
     plt.tight_layout()
     plt.savefig(f"{OUTPUT_DIR}/03_likelihood_scan.png", dpi=300)
     plt.close()
 
 def plot_ts_distribution(bg_TS, real_TS, p_value):
-    """
-    Plots the distribution of the Test Statistic obtained from scrambled data.
-    The theoretical chi2 overlay has been removed to focus entirely on the 
-    data-driven background estimation.
-    """
     print("-> Generating Scrambled Test Statistic Distribution plot...")
-    plt.figure(figsize=(10, 6))
     
+    plt.style.use('seaborn-v0_8-whitegrid')
+    fig, ax = plt.subplots(figsize=(10, 6))
+    
+    # Filtriamo i TS > 0 per il grafico, altrimenti il bin a 0 schiaccerebbe la scala
     nonzero_bg = bg_TS[bg_TS > 0.01]
-    n_zeros = len(bg_TS) - len(nonzero_bg)
     
     if len(nonzero_bg) > 0:
-        plt.hist(nonzero_bg, bins=40, density=True, color='royalblue', alpha=0.7, edgecolor='black', 
-                 label=f'Simulated Background (TS > 0)')
+        # Rimosso density=True: ora l'istogramma mostra i conteggi assoluti
+        ax.hist(nonzero_bg, bins=40, color='#2980b9', alpha=0.7, edgecolor='black', 
+                 label=r'Simulated Background ($TS > 0$)')
     
-    plt.axvline(real_TS, color='darkred', linestyle='dashed', linewidth=2.5, 
+    ax.axvline(real_TS, color='#c0392b', linestyle='--', linewidth=2.5, 
                 label=f'Observed TS = {real_TS:.2f}')
     
-    plt.xlabel('Test Statistic (TS)', fontsize=12)
-    plt.ylabel('Probability Density (Log Scale)', fontsize=12)
-    plt.yscale('log')
+    ax.set_xlabel('Test Statistic (TS)', fontsize=18)
+    # Asse Y aggiornato ai conteggi
+    ax.set_ylabel('Number of Simulated Trials', fontsize=18)
+    ax.set_yscale('log')
     
-    p_str = f"P-value = {p_value:.2e}" if p_value > 0 else f"P-value < {1/len(bg_TS):.2e}"
-    plt.title(f'Data-Driven Background TS Distribution\n({p_str} | Zero-TS fits: {n_zeros}/{len(bg_TS)})', fontsize=14)
-    plt.legend()
-    plt.grid(True, linestyle=':', alpha=0.6)
+    # Titolo pulito, senza il conteggio dei fit a zero
+    p_str = f"P-value = {p_value:.2e}" if p_value > 0 else f"Local P-value < {1/len(bg_TS):.2e}"
+    ax.set_title(f'Data-Driven Background TS Distribution\n({p_str})', fontsize=20, pad=15)
+    
+    ax.tick_params(axis='both', which='major', labelsize=16)
+    ax.legend(fontsize=14, frameon=True, shadow=True, fancybox=True)
+    
     plt.tight_layout()
     plt.savefig(f"{OUTPUT_DIR}/04_ts_distribution.png", dpi=300)
     plt.close()
@@ -474,7 +492,7 @@ def main():
     plot_skymap_zoom(df_band, TARGET_RA, TARGET_DEC, MIN_DEC, MAX_DEC)
     plot_theta2_distribution(df_band, TARGET_RA, TARGET_DEC)
     
-    plot_binned_counting_experiment(df_band, TARGET_RA, TARGET_DEC, N_SCRAMBLES, search_radius_deg=2.0)
+    # plot_binned_counting_experiment(df_band, TARGET_RA, TARGET_DEC, N_SCRAMBLES, search_radius_deg=2.0)
 
     # ---------------------------------------------------------
     # Likelihood Core (Slide 6)
