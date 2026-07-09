@@ -1,0 +1,49 @@
+
+====================================================================
+               ICECUBE NEUTRINO ANALYSIS - FINAL REPORT
+====================================================================
+Date Generated : 2026-07-09 12:00:36
+Target Source  : NGC 1068 (M77)
+Coordinates    : RA = 40.669 deg, Dec = -0.013 deg
+====================================================================
+
+[1] DATASET INFORMATION
+--------------------------------------------------------------------
+- Search Window (Declination Band): [-3.0 , 5.0] degrees
+- Total background events in band : 195467 events
+- Analysis Type                   : Purely Spatial Unbinned Maximum Likelihood
+
+[2] PHYSICAL ASSUMPTIONS & CONDITIONS 
+--------------------------------------------------------------------
+1. Local Background Uniformity: 
+   The background is assumed uniform in Right Ascension within the 
+   narrow asymmetric declination band, allowing the use of data scrambling.
+2. Spatial PDF: 
+   Modeled as a 2D symmetric Gaussian utilizing the event-by-event 
+   angular uncertainty (AngErr). A hard lower bound of 0.2 deg is applied
+   to prevent computational singularities.
+3. Energy Weighting (Future Improvement): 
+   To prioritize pedagogical clarity and robustness of the statistical 
+   framework, the energy component of the likelihood is not included in 
+   this baseline analysis. Incorporating energy through 5D IRFs or 
+   data-driven proxies remains a slated future improvement.
+
+[3] FINAL RESULTS (SPATIAL ONLY)
+--------------------------------------------------------------------
+Estimated Signal Events (n_s) : 71.64
+68.27% C.L. (1 sigma) Limits  : [54.70, 89.72]
+95.45% C.L. (2 sigma) Limits  : [38.94, 108.91]
+Asymmetric 1-sigma Errors     : +18.08 / -16.94
+
+Observed Test Statistic (TS)  : 24.4591
+
+[4] STATISTICAL SIGNIFICANCE (SCRAMBLING)
+--------------------------------------------------------------------
+Simulated Background Skies    : 5000
+Fluctuations (Sim TS >= Obs)  : 0
+Local P-Value                 : 0.00e+00
+Equivalent Significance       : ~3.54 sigma
+
+====================================================================
+END OF REPORT. Graphs saved in: results/final_presentation/
+====================================================================
