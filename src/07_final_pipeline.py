@@ -78,9 +78,28 @@ def plot_skymap_zoom(df_band, t_ra, t_dec, min_dec, max_dec):
     
     ra_vals = df_band['RA[deg]'].values
     dec_vals = df_band['Dec[deg]'].values
-    
-    # Scatter plot of background events
-    plt.scatter(ra_vals, dec_vals, s=1, color='gray', alpha=0.3, label='Background Events')
+
+    energy_col = None
+    if 'log10(E/GeV)' in df_band.columns:
+        energy_col = 'log10(E/GeV)'
+    elif 'energy' in df_band.columns:
+        energy_col = 'energy'
+
+    if energy_col is not None:
+        energy_vals = df_band[energy_col].values
+        scatter = plt.scatter(
+            ra_vals,
+            dec_vals,
+            c=energy_vals,
+            s=1,
+            cmap='viridis',
+            alpha=0.35,
+            label='Background Events'
+        )
+        cbar = plt.colorbar(scatter, pad=0.02)
+        cbar.set_label(r'$\log_{10}(E/\mathrm{GeV})$' if energy_col == 'log10(E/GeV)' else 'Energy', fontsize=10)
+    else:
+        plt.scatter(ra_vals, dec_vals, s=1, color='gray', alpha=0.3, label='Background Events')
     
     # Highlight Source
     plt.plot(t_ra, t_dec, 'r*', markersize=15, markeredgecolor='black', label=TARGET_NAME)

@@ -9,22 +9,22 @@ import matplotlib.patheffects as pe
 sources_to_analyze = {
     "TXS 0506+056":       {"RA": 77.358,   "Dec": 5.693},
     "NGC 1068 (M77)":     {"RA": 40.669,   "Dec": -0.013},
-    "Markarian 421":      {"RA": 166.113,  "Dec": 38.208},
-    "Markarian 501":      {"RA": 253.467,  "Dec": 39.760},
-    "M87 (Virgo A)":      {"RA": 187.705,  "Dec": 12.391},
-    "Centaurus A":        {"RA": 201.365,  "Dec": -43.019},
-    "Fornax A":           {"RA": 50.673,   "Dec": -37.208},
-    "NGC 253":            {"RA": 11.887,   "Dec": -25.288},
-    "M82":                {"RA": 148.969,  "Dec": 69.679},
-    "M83":                {"RA": 204.253,  "Dec": -29.865},
-    "Crab Nebula":        {"RA": 83.633,   "Dec": 22.014},
-    "Vela SNR":           {"RA": 128.400,  "Dec": -45.180},
-    "Cassiopeia A":       {"RA": 350.850,  "Dec": 58.815},
-    "Cygnus X-1":         {"RA": 299.590,  "Dec": 35.201},
-    "SS 433":             {"RA": 287.956,  "Dec": 4.982},
-    "Sagittarius A*":     {"RA": 266.416,  "Dec": -29.007},
-    "LMC":                {"RA": 80.893,   "Dec": -69.756},
-    "SMC":                {"RA": 13.186,   "Dec": -72.828}
+    #"Markarian 421":      {"RA": 166.113,  "Dec": 38.208},
+    #"Markarian 501":      {"RA": 253.467,  "Dec": 39.760},
+    #"M87 (Virgo A)":      {"RA": 187.705,  "Dec": 12.391},
+    #"Centaurus A":        {"RA": 201.365,  "Dec": -43.019},
+    #"Fornax A":           {"RA": 50.673,   "Dec": -37.208},
+    #"NGC 253":            {"RA": 11.887,   "Dec": -25.288},
+    #"M82":                {"RA": 148.969,  "Dec": 69.679},
+    #"M83":                {"RA": 204.253,  "Dec": -29.865},
+    #"Crab Nebula":        {"RA": 83.633,   "Dec": 22.014},
+    #"Vela SNR":           {"RA": 128.400,  "Dec": -45.180},
+    #"Cassiopeia A":       {"RA": 350.850,  "Dec": 58.815},
+    #"Cygnus X-1":         {"RA": 299.590,  "Dec": 35.201},
+    #"SS 433":             {"RA": 287.956,  "Dec": 4.982},
+    #"Sagittarius A*":     {"RA": 266.416,  "Dec": -29.007},
+    #"LMC":                {"RA": 80.893,   "Dec": -69.756},
+    #"SMC":                {"RA": 13.186,   "Dec": -72.828}
 }
 
 def load_icecube_data(folder_path):
@@ -54,50 +54,76 @@ def load_hese_data(filepath):
     return df_hese
 
 def plot_skymap_tracks(df, sources=None):
-    plt.figure(figsize=(12, 6))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 5.5))
+    
     df_sorted = df.sort_values(by='log10(E/GeV)')
     
-    sc = plt.scatter(df_sorted['RA[deg]'], df_sorted['Dec[deg]'], 
-                     c=df_sorted['log10(E/GeV)'], 
-                     s=1, alpha=0.5, cmap='turbo')
+    # ===== FIRST SUBPLOT: Full Sky =====
+    sc1 = ax1.scatter(df_sorted['RA[deg]'], df_sorted['Dec[deg]'], 
+                      c=df_sorted['log10(E/GeV)'], 
+                      s=1, alpha=0.5, cmap='turbo')
     
-    plt.title('Spatial Distribution of Events (J2000 Skymap)', fontsize=14)
-    plt.xlabel('Right Ascension (degrees)', fontsize=12)
-    plt.ylabel('Declination (degrees)', fontsize=12)
-    plt.xlim(0, 360)
-    plt.ylim(-90, 90)
-    plt.grid(True, linestyle=':', alpha=0.6)
+    # Highlight the analysis declination band
+    ax1.axhspan(-3, 5, color='royalblue', alpha=0.18, label='Analysis band: -3° to +5° in Dec')
     
-    cbar = plt.colorbar(sc, pad=0.02)
-    cbar.set_label(r'$\log_{10}(E/\mathrm{GeV})$', fontsize=12)
+    ax1.set_title('Spatial Distribution of Events (Full Sky)', fontsize=14)
+    ax1.set_xlabel('Right Ascension (degrees)', fontsize=12)
+    ax1.set_ylabel('Declination (degrees)', fontsize=12)
+    ax1.set_xlim(0, 360)
+    ax1.set_ylim(-90, 90)
+    ax1.grid(True, linestyle=':', alpha=0.6)
+    
+    cbar1 = plt.colorbar(sc1, ax=ax1, pad=0.02)
+    cbar1.set_label(r'$\log_{10}(E/\mathrm{GeV})$', fontsize=12)
 
     if sources:
-        cmap = plt.get_cmap('tab20')
-        colors = cmap.colors
-        
+        colors_sources = ['#1f77b4', '#ff7f0e']
         for i, (name, coords) in enumerate(sources.items()):
-            num_id = i + 1
-            color = colors[i % len(colors)]
-            label_text = f"{num_id} - {name}"
-            
-            plt.scatter(coords["RA"], coords["Dec"], marker='*', s=350, 
-                        color=color, edgecolor='black', linewidths=0.8, label=label_text)
-            
-            plt.text(coords["RA"], coords["Dec"], str(num_id), 
-                     color='black', fontsize=8, fontweight='bold',
-                     ha='center', va='center',
-                     path_effects=[pe.withStroke(linewidth=1.5, foreground="white")])
+            color = colors_sources[i % len(colors_sources)]
+            ax1.scatter(coords["RA"], coords["Dec"], marker='*', s=200, 
+                       color=color, edgecolor='black', linewidths=0.8, label=name)
         
-        plt.legend(bbox_to_anchor=(1.25, 1), loc='upper left', 
-                   fontsize='small', title="Sources", framealpha=0.9)
+        ax1.legend(bbox_to_anchor=(0.99, 0.99), loc='upper right', 
+                  fontsize='medium', title='Sources / Analysis', framealpha=0.95, 
+                  borderpad=1.2, labelspacing=0.8)
+    
+    # ===== SECOND SUBPLOT: Zoom on NGC 1068 =====
+    ra_min, ra_max = 20, 60
+    dec_min, dec_max = -3, 5
+    
+    mask_zoom = (df_sorted['RA[deg]'] >= ra_min) & (df_sorted['RA[deg]'] <= ra_max) & \
+                (df_sorted['Dec[deg]'] >= dec_min) & (df_sorted['Dec[deg]'] <= dec_max)
+    df_zoom = df_sorted[mask_zoom]
+    
+    sc2 = ax2.scatter(df_zoom['RA[deg]'], df_zoom['Dec[deg]'], 
+                      c=df_zoom['log10(E/GeV)'], 
+                      s=2, alpha=0.6, cmap='turbo')
+    
+    ax2.set_title('Zoom: NGC 1068 Analysis Region', fontsize=14)
+    ax2.set_xlabel('Right Ascension (degrees)', fontsize=12)
+    ax2.set_ylabel('Declination (degrees)', fontsize=12)
+    ax2.set_xlim(ra_min, ra_max)
+    ax2.set_ylim(dec_min, dec_max)
+    ax2.grid(True, linestyle=':', alpha=0.6)
+    
+    cbar2 = plt.colorbar(sc2, ax=ax2, pad=0.02)
+    cbar2.set_label(r'$\log_{10}(E/\mathrm{GeV})$', fontsize=12)
+    
+    # Plot NGC 1068 on zoomed region
+    if sources:
+        ngc_coords = sources.get("NGC 1068 (M77)")
+        if ngc_coords:
+            ax2.scatter(ngc_coords["RA"], ngc_coords["Dec"], marker='*', s=250, 
+                       color='#ff7f0e', edgecolor='black', linewidths=0.8, label='NGC 1068 (M77)')
+            ax2.legend(loc='upper right', fontsize='medium', framealpha=0.95, borderpad=1.2)
     
     plt.tight_layout()
-    plt.savefig('results/figures/02_skymap_events_With_Sources.png', dpi=300, bbox_inches='tight')
+    plt.savefig('results/figures/02_skymap_events_With_Two_sources.png', dpi=300, bbox_inches='tight')
     plt.close()
-    print("-> Plot '02_skymap_events_With_Sources.png' saved successfully.")
+    print("-> Plot '02_skymap_events_With_Two_sources.png' saved successfully.")
 
 def plot_healpy_skymap_tracks(df, sources=None):
-    plt.figure(figsize=(12, 7))
+    plt.figure(figsize=(10, 7))
 
     theta = np.pi/2 - np.radians(df['Dec[deg]'])
     phi = np.radians(df['RA[deg]'])
@@ -354,7 +380,7 @@ def main():
     source = "NGC 1068 (M77)"
     ra = sources_to_analyze[source]["RA"]
     dec = sources_to_analyze[source]["Dec"]
-    plot_angular_excess_rigorous(df_tracks, source, ra, dec, max_radius_deg=8, bins=30)
+    # plot_angular_excess_rigorous(df_tracks, source, ra, dec, max_radius_deg=8, bins=30)
     plot_skymap_tracks(df_tracks, sources=sources_to_analyze)
     plot_healpy_skymap_tracks(df_tracks, sources=sources_to_analyze)
     plot_skymap_hese(df_hese, sources=sources_to_analyze)
