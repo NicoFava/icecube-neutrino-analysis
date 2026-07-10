@@ -34,7 +34,7 @@ TARGET_DEC = -0.013
 MIN_DEC = -3.0        # Declination band lower limit (degrees)
 MAX_DEC = 5.0         # Declination band upper limit (degrees)
 
-N_SCRAMBLES = 10000    # Number of background simulations (set to 5000-10000 for final run)
+N_SCRAMBLES = 1000000    # Number of background simulations (set to 5000-10000 for final run)
 
 DATA_FOLDER = "data/raw/dataverse_tracks/events/"
 OUTPUT_DIR = "results/final_presentation"
@@ -247,7 +247,6 @@ def plot_binned_counting_experiment(df_band, t_ra, t_dec, n_scrambles=5000, sear
 def fit_likelihood(ra_rad, dec_rad, angerr_rad, t_ra_rad, t_dec_rad, B_spatial_val):
     """
     Performs purely spatial Unbinned Maximum Likelihood fitting.
-    Energy weights have been explicitly removed to prioritize pedagogical clarity.
     """
     N = len(ra_rad)
     
